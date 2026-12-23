@@ -7,7 +7,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = ["extract_archive", "__version__"]
 
@@ -21,15 +21,19 @@ def extract_archive(
     Directory entries are created as directories; regular entries are
     written with their stored contents.
     """
-    dest = Path(dest_dir)
+    dest = Path(dest_dir).resolve()
     dest.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive_path) as zf:
         for info in zf.infolist():
-            target = os.path.join(dest, info.filename)
+            target = (dest / info.filename).resolve()
+            if not target.is_relative_to(dest):
+                raise ValueError(
+                    f"archive member {info.filename!r} escapes destination directory"
+                )
             if info.is_dir():
-                os.makedirs(target, exist_ok=True)
+                target.mkdir(parents=True, exist_ok=True)
                 continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(info) as src, open(target, "wb") as out:
                 shutil.copyfileobj(src, out)
     return dest
